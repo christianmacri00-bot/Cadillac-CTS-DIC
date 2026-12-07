@@ -1,17 +1,10 @@
-3D car model
+Vehicle model credits
+=====================
+Body shape: "2004 Cadillac CTS-V Race Car" 3D model (glb), supplied by the app owner.
+The original author and licence were not stated in the files provided. Before sharing
+or publishing this car.bin, check the licence of the source model and add the author's
+name and licence here.
 
-"Cadillac CTS (2003)" by 3DDomino
-https://sketchfab.com/3d-models/cadillac-cts-2003-b2513829cdf4410daf821ade477e657c
-Author: https://sketchfab.com/3DDomino
-Licensed under Creative Commons Attribution 4.0 (CC BY 4.0): http://creativecommons.org/licenses/by/4.0/
-
-Modified for this app: the doors and trunk lid split off to open on hinges; the wheels made separate, with
-camber, to turn; lamps that light added (fog lamps and side markers among them); the body lowered and set on
-the ground; the tires, rims and mirrors simplified; the Cadillac crest removed; converted to the app's own
-format (car.bin).
-
-Cadillac and CTS are trademarks of General Motors. This app is not affiliated with or endorsed by General
-Motors, and the license above grants no trademark rights.
-
-An app that ships this car must show this credit (title, author, links, license, and that it was modified)
-where people can find it, for example in an About or Credits screen.
+Conversion: the model was re-oriented to the app's axes, interior parts removed, wheels
+split into four rotating groups, and materials and lamp behaviour taken from the stock
+app car. Textures and livery were not carried over (the format has no textures).
