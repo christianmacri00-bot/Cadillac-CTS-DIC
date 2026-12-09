@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private TimerButton zeroSixty, quarterMile;
     // The amp volume, bottom center: - and + send the factory amp's own level (Amp), as the radio did.
     private TextView ampValue, ampCaption, ampMinus, ampPlus;
+    private boolean crashShown;               // showing the last crash's report instead of the app
     private View ampBar;                      // hidden by Settings → Readouts → Amp volume
     private String ampNote;                   // a short note in place of the caption, until ampNoteUntil
     private long ampNoteUntil;
@@ -59,6 +60,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CrashReport.install(this);
+        if (CrashReport.showIfAny(this)) {          // the last run crashed: show why, start nothing else
+            crashShown = true;
+            return;
+        }
         pal = Palette.of(this);
         pal.applyTo(this);
         FrameLayout root = new FrameLayout(this);
@@ -676,6 +682,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (crashShown) {
+            return;
+        }
         if (Palette.of(this) != pal) {
             recreate();                          // the theme changed
             return;
@@ -689,6 +698,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        if (crashShown) {
+            super.onPause();
+            return;
+        }
         ui.removeCallbacks(refresher);
         car.onPause();
         super.onPause();
