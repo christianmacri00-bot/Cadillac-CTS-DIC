@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private TimerButton zeroSixty, quarterMile;
     // The amp volume, bottom center: - and + send the factory amp's own level (Amp), as the radio did.
     private TextView ampValue, ampCaption, ampMinus, ampPlus;
+    private View ampBar;                      // hidden by Settings → Readouts → Amp volume
     private String ampNote;                   // a short note in place of the caption, until ampNoteUntil
     private long ampNoteUntil;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -84,6 +85,13 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams gLp = new FrameLayout.LayoutParams(
             AlertOverlay.dp(this, 170), AlertOverlay.dp(this, 204), Gravity.END | Gravity.CENTER_VERTICAL);
         gLp.rightMargin = AlertOverlay.dp(this, 56);
+        gMeter.setOnLongClickListener(new View.OnLongClickListener() {    // hold: clear the peak diamond
+            @Override
+            public boolean onLongClick(View v) {
+                gMeter.resetPeaks();
+                return true;
+            }
+        });
         root.addView(gMeter, gLp);
 
         timers = new LinearLayout(this);              // opposite the g-meter
@@ -114,7 +122,8 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams aLp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         aLp.bottomMargin = AlertOverlay.dp(this, 8);
-        root.addView(buildAmpBar(), aLp);
+        ampBar = buildAmpBar();
+        root.addView(ampBar, aLp);
 
         // The corner icons, warnings top left and the gear top right: each fitted to the same ICON square,
         // EDGE in from the screen's sides and centered on the top row's band (its captions' tops to its
@@ -486,6 +495,11 @@ public class MainActivity extends Activity {
         timers.setVisibility(zeroSixty.getVisibility() == View.VISIBLE
             || quarterMile.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
         extraRow.setVisibility(extraRow.getChildCount() == 0 ? View.GONE : View.VISIBLE);
+        boolean amp = AppSettings.on(this, AppSettings.AMP_BAR);
+        ampBar.setVisibility(amp ? View.VISIBLE : View.GONE);
+        FrameLayout.LayoutParams uLp = (FrameLayout.LayoutParams) extraRow.getLayoutParams();
+        uLp.bottomMargin = AlertOverlay.dp(this, amp ? 100 : 24);   // down into the amp's place when it's hidden
+        extraRow.setLayoutParams(uLp);
     }
 
     /** The row under the car; values from this session bright, remembered ones dim, "--" if none. */

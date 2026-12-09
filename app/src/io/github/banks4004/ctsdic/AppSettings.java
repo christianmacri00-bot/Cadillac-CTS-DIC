@@ -17,6 +17,7 @@ final class AppSettings {
     // The app may transmit on the bus at all (Class2LinkService, CarCheck); off until switched on in
     // Settings, This Car: until then it only listens.
     static final String SEND = "send_to_car";
+    static final String AMP_BAR = "amp_bar";       // the amp volume - / + at the bottom of the home screen; on
     static final String KEEP_AMP_VOLUME = "keep_amp_volume";   // put each driver's sound back (DriverSound); on
     static final String METRIC = "metric";         // metric units, here and (sent) in the cluster; off
     // The theme (Palette): auto (the default: light, dark while the headlights are on), dark or light.

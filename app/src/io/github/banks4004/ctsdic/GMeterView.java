@@ -3,6 +3,7 @@ package io.github.banks4004.ctsdic;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.os.SystemClock;
@@ -13,7 +14,8 @@ import android.view.View;
  * driver points: braking moves it up, accelerating down, a right turn to the left. Sideways g is the
  * ABS module's (CarStatus.latG), fore-aft g comes from how fast the speed changes (CarStatus.lonG).
  * The dot glides to each new reading, and a faint trail shows the last second. The figure under the
- * rings is the total.
+ * rings is the total. A red diamond keeps the peaks: the furthest the dot has gone right, left, up and
+ * down, joined corner to corner. The peaks are saved (DashPrefs) and a hold on the meter clears them.
  */
 final class GMeterView extends View {
 
@@ -26,6 +28,12 @@ final class GMeterView extends View {
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint trail = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint value = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint peak = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path diamond = new Path();
+    // The peaks, in g, each >= 0: right, left, down (speeding up), up (braking) on screen.
+    private float peakR, peakL, peakD, peakU;
+    private boolean peaksDirty;
+    private long lastSave;
     private final float[] tx = new float[TRAIL], ty = new float[TRAIL];
     private int trailHead, trailN;
     private float x, y;                                // shown, in g (x right, y down on screen)
@@ -44,6 +52,45 @@ final class GMeterView extends View {
         trail.setColor(pal.text);
         value.setColor(pal.text);
         value.setTextAlign(Paint.Align.CENTER);
+        peak.setStyle(Paint.Style.STROKE);
+        peak.setStrokeJoin(Paint.Join.ROUND);
+        peak.setColor(pal.alert);
+        float[] saved = DashPrefs.gPeaks(c);
+        peakR = saved[0];
+        peakL = saved[1];
+        peakD = saved[2];
+        peakU = saved[3];
+    }
+
+    /** Clears the peak diamond (a hold on the meter). */
+    void resetPeaks() {
+        peakR = peakL = peakD = peakU = 0f;
+        DashPrefs.setGPeaks(getContext(), new float[] {0f, 0f, 0f, 0f});
+        peaksDirty = false;
+        invalidate();
+    }
+
+    /** Pushes each peak out to the shown dot (eased, so one stray reading can't set a peak). */
+    private void notePeaks(long now) {
+        float gx = Math.max(-FULL_G, Math.min(FULL_G, x)), gy = Math.max(-FULL_G, Math.min(FULL_G, y));
+        if (gx > peakR) { peakR = gx; peaksDirty = true; }
+        if (-gx > peakL) { peakL = -gx; peaksDirty = true; }
+        if (gy > peakD) { peakD = gy; peaksDirty = true; }
+        if (-gy > peakU) { peakU = -gy; peaksDirty = true; }
+        if (peaksDirty && now - lastSave > 2000) {     // saved at most every 2 s
+            lastSave = now;
+            peaksDirty = false;
+            DashPrefs.setGPeaks(getContext(), new float[] {peakR, peakL, peakD, peakU});
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (peaksDirty) {
+            DashPrefs.setGPeaks(getContext(), new float[] {peakR, peakL, peakD, peakU});
+            peaksDirty = false;
+        }
+        super.onDetachedFromWindow();
     }
 
     /** The latest forces, in g: sideways (+ = turning right) and fore-aft (+ = speeding up). */
@@ -68,6 +115,7 @@ final class GMeterView extends View {
             ty[trailHead] = y;
             trailN = Math.min(trailN + 1, TRAIL);
         }
+        notePeaks(now);
 
         float d = getResources().getDisplayMetrics().density;
         float labelH = 34 * d;
@@ -80,6 +128,18 @@ final class GMeterView extends View {
         c.drawCircle(cx, cy, r * 0.5f / FULL_G, ring);
         c.drawLine(cx - r, cy, cx + r, cy, cross);
         c.drawLine(cx, cy - r, cx, cy + r, cross);
+
+        // The peak diamond: right, down, left, up, joined.
+        if (peakR + peakL + peakD + peakU > 0.02f) {
+            peak.setStrokeWidth(2f * d);
+            diamond.rewind();
+            diamond.moveTo(cx + peakR / FULL_G * r, cy);
+            diamond.lineTo(cx, cy + peakD / FULL_G * r);
+            diamond.lineTo(cx - peakL / FULL_G * r, cy);
+            diamond.lineTo(cx, cy - peakU / FULL_G * r);
+            diamond.close();
+            c.drawPath(diamond, peak);
+        }
 
         // The trail, fading out behind the dot.
         for (int i = trailN - 1; i >= 1; i--) {

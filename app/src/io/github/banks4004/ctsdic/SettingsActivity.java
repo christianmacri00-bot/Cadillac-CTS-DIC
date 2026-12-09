@@ -425,6 +425,9 @@ public class SettingsActivity extends Activity {
                     dimReadouts();
                 }
             });
+        LinearLayout amp = block(null);
+        appToggle(amp, AppSettings.AMP_BAR, "Amp volume",
+            "The factory amp's - and + at the bottom of the home screen. Off for an aftermarket sound system", null);
         LinearLayout b = block(null);
         readout(b, AppSettings.SHOW_SPEED, "Speed", "From the engine computer on Class 2");
         readout(b, AppSettings.SHOW_GEAR, "Gear",
@@ -438,7 +441,8 @@ public class SettingsActivity extends Activity {
         readout(b, AppSettings.SHOW_OIL_PRESSURE, "Oil pressure", "From the engine computer, as on the gauge");
         readout(b, AppSettings.SHOW_FLOW, "Fuel flow", "Gallons per hour the engine is using right now (under 1 at idle)");
         readout(b, AppSettings.SHOW_PEDAL, "Accelerator", "How far the pedal is pressed, in percent");
-        readout(b, AppSettings.SHOW_GMETER, "G-meter", "A dot beside the car for cornering, braking and acceleration forces");
+        readout(b, AppSettings.SHOW_GMETER, "G-meter",
+            "A dot beside the car for cornering, braking and acceleration forces; a red diamond keeps the peaks. Hold to reset");
         readout(b, AppSettings.SHOW_ZERO_SIXTY, "0-60 timer",
             "Tap to arm, then it times from launch to 60 mph (0-100 km/h in metric). Hold to reset");
         readout(b, AppSettings.SHOW_QUARTER, "Quarter-mile timer",

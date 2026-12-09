@@ -74,4 +74,16 @@ final class DashPrefs {
     static void setMpgMode(Context c, int mode) {
         p(c).edit().putInt("mpgMode", mode).apply();
     }
+
+    /** The g-meter's peaks in g: right, left, down, up (GMeterView). */
+    static float[] gPeaks(Context c) {
+        SharedPreferences s = p(c);
+        return new float[] {s.getFloat("gPeakR", 0f), s.getFloat("gPeakL", 0f), s.getFloat("gPeakD", 0f),
+            s.getFloat("gPeakU", 0f)};
+    }
+
+    static void setGPeaks(Context c, float[] v) {
+        p(c).edit().putFloat("gPeakR", v[0]).putFloat("gPeakL", v[1]).putFloat("gPeakD", v[2])
+            .putFloat("gPeakU", v[3]).apply();
+    }
 }
