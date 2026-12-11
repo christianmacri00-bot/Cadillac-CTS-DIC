@@ -16,6 +16,9 @@
 // (GM header first, CRC last), plus report lines starting "#".
 // Commands: TX ON | TX OFF | TX <hex bytes, no CRC>. Each frame sent is reported ("# TX ...") and
 // checked against its echo off the bus ("# TX echo ok").
+// Wideband AFR (Zt-3 linear output on A0, its ground sensed on A1), ten times a second:
+//   @AFR <AFR x 100> <millivolts>      e.g. "@AFR 1470 2237"
+// The app ignores it unless it knows the line; it carries no "ok", so it is never taken for a frame.
 //
 // Two builds, otherwise identical: the no-GPS one (recommended: the app doesn't use the position), which
 // never reports the OnStar module's GPS frames, so the car's position never leaves the board; and the
@@ -60,6 +63,19 @@ const uint8_t TX_PIN = 10;    // P112: HIGH drives the bus active
 const bsp_io_port_pin_t BUS_IN = BSP_IO_PORT_03_PIN_04;   // D8
 const bsp_io_port_pin_t BUS_OUT = BSP_IO_PORT_01_PIN_12;  // D10
 const uint8_t LED_PIN = LED_BUILTIN;  // flashes on each good message (pin 22 on the R4, not D13)
+
+// Wideband AFR input (the Zt-3's analog output), on the board's AFR add-on:
+//   A0: the Zt-3's white wire (linear output, 0-5 V) through 10k.
+//   A1: the Zt-3's ground, sensed through 10k. No current flows on it, so it adds no ground loop;
+//       A0 - A1 cancels the offset between the Zt-3's ground and this board's (the radio's) ground.
+const uint8_t AFR_SIG_PIN = A0;
+const uint8_t AFR_GND_PIN = A1;
+const uint32_t AFR_SAMPLE_US = 500;    // one conversion every 0.5 ms, alternating pins
+const uint32_t AFR_PERIOD_MS = 100;    // a report every 0.1 s, the average of ~100 conversions each
+const int32_t ADC_FULL = 16383;        // 14-bit
+const int32_t ADC_REF_MV = 5000;       // the board's 5 V is the head unit's USB: the app calibrates
+const int32_t AFR_AT_0V_X100 = 960;    // the Zt-3's output scale as set in its software: 0 V = 9.6 AFR,
+const int32_t AFR_AT_5V_X100 = 2100;   //                                                5 V = 21.0 AFR
 
 static inline bool d8High() { return R_BSP_PinRead(BUS_IN); }
 static inline bool busActive() { return !d8High(); }  // D8 is inverted
@@ -501,6 +517,10 @@ void setup() {
   uint32_t perUs = (ticks() - c0) / (micros() - m0);
   if (perUs < TICKS_PER_US - 2 || perUs > TICKS_PER_US + 2) clockBroken = true;
 
+  analogReadResolution(14);  // the RA4M1's full ADC, for the AFR input
+  pinMode(AFR_SIG_PIN, INPUT);
+  pinMode(AFR_GND_PIN, INPUT);
+
   pinMode(INPUT_PIN, INPUT);
   noInterrupts();
   lastD8 = d8High();
@@ -680,6 +700,39 @@ void serviceEof() {
   interrupts();
 }
 
+// The AFR input: one conversion per call at most, so loop() is never held up for more than one
+// conversion (the decoder's timestamps come from D8's interrupt either way). Skipped while a frame is
+// waiting to go out, so a transmit is never delayed.
+void serviceAfr() {
+  static uint32_t lastSampleUs = 0, lastReportMs = 0;
+  static uint32_t sigSum = 0, gndSum = 0;
+  static uint16_t sigN = 0, gndN = 0;
+  if (txBusy) return;
+  if (micros() - lastSampleUs >= AFR_SAMPLE_US) {
+    lastSampleUs = micros();
+    if (sigN <= gndN) {
+      sigSum += analogRead(AFR_SIG_PIN);
+      sigN++;
+    } else {
+      gndSum += analogRead(AFR_GND_PIN);
+      gndN++;
+    }
+  }
+  if (millis() - lastReportMs < AFR_PERIOD_MS || sigN == 0 || gndN == 0) return;
+  lastReportMs = millis();
+  int32_t diff = (int32_t)(sigSum / sigN) - (int32_t)(gndSum / gndN);
+  sigSum = gndSum = 0;
+  sigN = gndN = 0;
+  if (diff < 0) diff = 0;  // the Zt-3's ground above its signal: read as 0 V
+  int32_t mv = diff * ADC_REF_MV / ADC_FULL;
+  int32_t afr = AFR_AT_0V_X100 + mv * (AFR_AT_5V_X100 - AFR_AT_0V_X100) / 5000;
+  outStr("@AFR ");
+  outNum((uint32_t)afr);
+  outChar(' ');
+  outNum((uint32_t)mv);
+  outEnd();
+}
+
 void loop() {
   static uint32_t lastFrameMs = 0;
   static bool quiet = false;             // "# bus quiet" already reported
@@ -698,6 +751,7 @@ void loop() {
 
   serviceSerial();
   serviceEof();
+  serviceAfr();
 
   // Report the frames received, checking our own echo among them.
   while (tail != head) {
