@@ -50,6 +50,13 @@ final class CarStatus {
     int rpm = -1;                      // ECM 88 1B 10 10 hh ll: rpm x 4, sent on change (~30 rpm), up to ~3/s
     int coolantC = Integer.MIN_VALUE;  // ECM 68 49 10 10 xx: C = xx - 40, on change
     int pedalPct = -1;                 // ECM 68 13 10 11 xx: accelerator, 00-FE, on change
+    // The wideband AFR, from the board's own "@AFR" lines (not Class 2: see onAfr). Millivolts from the
+    // Zt-3; AfrBox applies the scale. The richest and leanest readings are kept while the accelerator is
+    // pressed, so a closed-throttle overrun (fuel cut reads full lean) doesn't take the lean peak.
+    int afrMv = -1;
+    long afrAt;
+    int afrRichMv = -1, afrLeanMv = -1;
+    static final int AFR_PEAK_PEDAL = 10;      // percent pressed before the peaks count
     int oilKpa = -1;                   // ECM 88 4B 10 11 xx: oil pressure x 4 kPa
     int driver = -1;                   // driver door 88 CF A4 07 dd: the current driver, 1 or 2
     double fuelGph = -1;               // from ECM 88 83 10 0A hh ll, a fuel-used counter; see onFuelCount
@@ -398,6 +405,10 @@ final class CarStatus {
         }
         if (line.startsWith("# TX is off")) {
             txRefusedAt = android.os.SystemClock.uptimeMillis();
+            return ch;
+        }
+        if (line.startsWith("@AFR")) {
+            onAfr(line);
             return ch;
         }
         int[] f = frame(line);
@@ -828,6 +839,43 @@ final class CarStatus {
      * are not a clean frame (CRC or bus error, comments, keyword lines). Found by shape, not position,
      * so a logger's clock in front does no harm: the run of two-digit hex tokens just before "ok".
      */
+    /**
+     * The board's wideband line, "@AFR <afr x 100> <millivolts>" (firmware: serviceAfr). It isn't a Class 2
+     * message, so it has no place in app/class2.json; only the millivolts are used, so the scale is the
+     * app's (Settings) rather than the firmware's.
+     */
+    private void onAfr(String line) {
+        String[] t = line.trim().split("\\s+");
+        if (t.length < 3) {
+            return;
+        }
+        int mv;
+        try {
+            mv = Integer.parseInt(t[2]);
+        } catch (NumberFormatException e) {
+            return;
+        }
+        if (mv < 0 || mv > 5500) {
+            return;
+        }
+        afrMv = mv;
+        afrAt = android.os.SystemClock.uptimeMillis();
+        if (pedalPct < 0 || pedalPct >= AFR_PEAK_PEDAL) {      // pedal unknown: count everything
+            if (afrRichMv < 0 || mv < afrRichMv) {
+                afrRichMv = mv;
+            }
+            if (afrLeanMv < 0 || mv > afrLeanMv) {
+                afrLeanMv = mv;
+            }
+        }
+    }
+
+    /** Clears the AFR peaks (a hold on the AFR box). */
+    void resetAfrPeaks() {
+        afrRichMv = -1;
+        afrLeanMv = -1;
+    }
+
     static int[] frame(String line) {
         String[] t = line.trim().split("\\s+");
         int ok = -1;

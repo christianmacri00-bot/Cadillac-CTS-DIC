@@ -443,11 +443,64 @@ public class SettingsActivity extends Activity {
         readout(b, AppSettings.SHOW_PEDAL, "Accelerator", "How far the pedal is pressed, in percent");
         readout(b, AppSettings.SHOW_GMETER, "G-meter",
             "A dot beside the car for cornering, braking and acceleration forces; a red diamond keeps the peaks. Hold to reset");
+        readout(b, AppSettings.SHOW_AFR, "Wideband AFR",
+            "The Zt-3's reading above the timers, blue when rich, green at 14.7, red when lean. Tap for lambda; "
+            + "hold to reset the richest and leanest (kept while the accelerator is pressed)");
         readout(b, AppSettings.SHOW_ZERO_SIXTY, "0-60 timer",
             "Tap to arm, then it times from launch to 60 mph (0-100 km/h in metric). Hold to reset");
         readout(b, AppSettings.SHOW_QUARTER, "Quarter-mile timer",
             "Tap to arm, then it times from launch to a quarter mile, with the speed at the line. Hold to reset");
         dimReadouts();
+
+        LinearLayout w = block("WIDEBAND AFR");
+        afrNumber(w, AppSettings.AFR_AT_0V, "AFR at 0 V", "The Zt-3's output scale, as set in the Zeitronix software",
+            500, 1500, 10, false);
+        afrNumber(w, AppSettings.AFR_AT_5V, "AFR at 5 V", "The other end of the Zt-3's output scale", 1500, 2500, 10, false);
+        afrNumber(w, AppSettings.AFR_OFFSET, "Calibration",
+            "Added to every reading. Set at a warm idle so the box matches the Zt-3's own display", -100, 100, 5, true);
+        afrNumber(w, AppSettings.AFR_RICH_END, "Fully blue at",
+            "Rich: the digits blend from this blue to green at 14.7", 1000, 1460, 10, false);
+        afrNumber(w, AppSettings.AFR_LEAN_END, "Fully red at",
+            "Lean: the digits blend from green at 14.7 to this red", 1480, 1900, 10, false);
+    }
+
+    /**
+     * One of the AFR numbers (AppSettings, AFR x 100): - and + step it by `step` within min..max, shown
+     * with two decimals. The home screen reads them again when it comes back.
+     */
+    private void afrNumber(LinearLayout b, final String key, String title, String detail,
+                           final int min, final int max, final int step, final boolean signed) {
+        LinearLayout r = row(b);
+        r.addView(words(title, detail), weight());
+        final TextView value = text("", 18, pal.text);
+        value.setGravity(Gravity.CENTER);
+        final Runnable showValue = new Runnable() {
+            @Override
+            public void run() {
+                int v = AppSettings.afr(SettingsActivity.this, key);
+                value.setText(String.format(Locale.US, signed ? "%+.2f" : "%.2f", v / 100.0));
+            }
+        };
+        for (final int dir : new int[] {-1, 1}) {
+            TextView btn = text(dir < 0 ? "−" : "+", 22, pal.text);
+            btn.setGravity(Gravity.CENTER);
+            btn.setBackground(outline(10));
+            btn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    int now = AppSettings.afr(SettingsActivity.this, key);
+                    int next = Math.max(min, Math.min(max, now + dir * step));
+                    AppSettings.setAfr(SettingsActivity.this, key, next);
+                    showValue.run();
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(64), dp(52));
+            if (dir > 0) {
+                r.addView(value, new LinearLayout.LayoutParams(dp(96), LinearLayout.LayoutParams.WRAP_CONTENT));
+            }
+            r.addView(btn, lp);
+        }
+        showValue.run();
     }
 
     private void readout(LinearLayout b, String key, String title, String detail) {

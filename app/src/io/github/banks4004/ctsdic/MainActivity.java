@@ -40,7 +40,9 @@ public class MainActivity extends Activity {
     private TextView speed, rpm, coolant, oilPressure, flow, pedal;
     private TextView gear, intake, transTemp;
     private GMeterView gMeter;                // beside the car, when switched on
-    private LinearLayout timers;              // the launch timers, left of the car
+    private LinearLayout timers;              // the AFR box and launch timers, left of the car
+    private AfrBox afr;                       // the wideband AFR, above the timers
+    private AfrBox.Scale afrScale;            // its Settings, read again on each return to this screen
     private TimerButton zeroSixty, quarterMile;
     // The amp volume, bottom center: - and + send the factory amp's own level (Amp), as the radio did.
     private TextView ampValue, ampCaption, ampMinus, ampPlus;
@@ -102,6 +104,28 @@ public class MainActivity extends Activity {
 
         timers = new LinearLayout(this);              // opposite the g-meter
         timers.setOrientation(LinearLayout.VERTICAL);
+        afr = new AfrBox(this, pal);
+        afr.setOnClickListener(new View.OnClickListener() {           // tap: AFR or lambda
+            @Override
+            public void onClick(View v) {
+                AppSettings.setAfrLambda(MainActivity.this, !AppSettings.afrLambda(MainActivity.this));
+                afrScale = AfrBox.Scale.of(MainActivity.this);
+                refresh();
+            }
+        });
+        afr.setOnLongClickListener(new View.OnLongClickListener() {   // hold: clear the peaks
+            @Override
+            public boolean onLongClick(View v) {
+                CarStatus s = Class2LinkService.carStatus();
+                if (s != null) {
+                    s.resetAfrPeaks();
+                }
+                refresh();
+                return true;
+            }
+        });
+        timers.addView(afr, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         zeroSixty = timerButton(new Runnable() {
             @Override
             public void run() {
@@ -269,10 +293,7 @@ public class MainActivity extends Activity {
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        if (!first) {
-            lp.topMargin = AlertOverlay.dp(this, 16);
-        }
-        timers.addView(b, lp);
+        timers.addView(b, lp);              // the gaps above each are set in buildExtraRow, by what shows
         return b;
     }
 
@@ -494,12 +515,20 @@ public class MainActivity extends Activity {
             lp.weight = 0;
         }
         gMeter.setVisibility(all || AppSettings.on(this, AppSettings.SHOW_GMETER) ? View.VISIBLE : View.GONE);
+        afr.setVisibility(all || AppSettings.on(this, AppSettings.SHOW_AFR) ? View.VISIBLE : View.GONE);
         zeroSixty.setVisibility(all || AppSettings.on(this, AppSettings.SHOW_ZERO_SIXTY) ? View.VISIBLE : View.GONE);
         quarterMile.setVisibility(all || AppSettings.on(this, AppSettings.SHOW_QUARTER) ? View.VISIBLE : View.GONE);
-        LinearLayout.LayoutParams qLp = (LinearLayout.LayoutParams) quarterMile.getLayoutParams();
-        qLp.topMargin = zeroSixty.getVisibility() == View.VISIBLE ? AlertOverlay.dp(this, 16) : 0;
-        timers.setVisibility(zeroSixty.getVisibility() == View.VISIBLE
-            || quarterMile.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
+        afrScale = AfrBox.Scale.of(this);
+        // A 16 dp gap above each box that has a shown box above it. The column is centered vertically
+        // beside the car, so it stays centered whichever of the three are on.
+        boolean above = false;
+        for (View box : new View[] {afr, zeroSixty, quarterMile}) {
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) box.getLayoutParams();
+            lp.topMargin = above ? AlertOverlay.dp(this, 16) : 0;
+            box.setLayoutParams(lp);
+            above |= box.getVisibility() == View.VISIBLE;
+        }
+        timers.setVisibility(above ? View.VISIBLE : View.GONE);
         extraRow.setVisibility(extraRow.getChildCount() == 0 ? View.GONE : View.VISIBLE);
         boolean amp = AppSettings.on(this, AppSettings.AMP_BAR);
         ampBar.setVisibility(amp ? View.VISIBLE : View.GONE);
@@ -515,6 +544,9 @@ public class MainActivity extends Activity {
             // from the turn just before stopping) would otherwise hold while standing.
             boolean stopped = s == null || s.busMph <= 0;
             gMeter.setForces(!stopped && s.latAt > 0 ? s.latG : 0f, !stopped ? s.lonG(now) : 0f);
+        }
+        if (afr.getVisibility() == View.VISIBLE) {
+            afr.show(s, afrScale != null ? afrScale : AfrBox.Scale.of(this), now);
         }
         if (timers.getVisibility() == View.VISIBLE) {
             double mph = s != null ? s.busMph : -1;

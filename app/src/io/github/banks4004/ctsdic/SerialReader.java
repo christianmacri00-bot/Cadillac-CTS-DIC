@@ -81,6 +81,12 @@ public class SerialReader implements Runnable {
                 // frame, so even a frame the car repeats arrives as a new line. An exact repeat close behind can only be a
                 // replay, so it is dropped.
                 long now = android.os.SystemClock.uptimeMillis();
+                if (line.startsWith("@")) {
+                    // The board's own readings (the wideband AFR, ten a second): a steady reading repeats
+                    // exactly, so no replay check, and kept out of the recent lines so frames stay visible.
+                    listener.onLine(line);
+                    continue;
+                }
                 if (line.equals(lastLine) && now - lastAt < 1000) {
                     lastAt = now;          // a continuous replay stays suppressed throughout
                     continue;

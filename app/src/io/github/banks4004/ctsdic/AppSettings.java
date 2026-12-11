@@ -36,6 +36,12 @@ final class AppSettings {
     static final String SHOW_TRANS_TEMP = "show_trans_temp";
     static final String SHOW_ZERO_SIXTY = "show_zero_sixty";     // the launch timers left of the car
     static final String SHOW_QUARTER = "show_quarter_mile";
+    static final String SHOW_AFR = "show_afr";                   // the wideband AFR box, above the timers
+
+    // The wideband AFR (AfrBox), all AFR x 100: the Zt-3's output scale (as set in its own software), a
+    // calibration offset, and where the digits are fully blue (rich) and fully red (lean).
+    static final String AFR_AT_0V = "afr_at_0v", AFR_AT_5V = "afr_at_5v", AFR_OFFSET = "afr_offset";
+    static final String AFR_RICH_END = "afr_rich_end", AFR_LEAN_END = "afr_lean_end";
 
     private AppSettings() {
     }
@@ -59,6 +65,34 @@ final class AppSettings {
 
     static void set(Context c, String key, boolean value) {
         p(c).edit().putBoolean(key, value).apply();
+    }
+
+    /** One of the AFR numbers above (AFR x 100), its default until set. */
+    static int afr(Context c, String key) {
+        return p(c).getInt(key, afrDefault(key));
+    }
+
+    static void setAfr(Context c, String key, int value) {
+        p(c).edit().putInt(key, value).apply();
+    }
+
+    static int afrDefault(String key) {
+        switch (key) {
+            case AFR_AT_0V: return 960;       // Zt-3: 0 V = 9.6
+            case AFR_AT_5V: return 2100;      //       5 V = 21.0
+            case AFR_RICH_END: return 1250;
+            case AFR_LEAN_END: return 1600;
+            default: return 0;                // the offset
+        }
+    }
+
+    /** The AFR box shows lambda instead of AFR (tap the box to switch). */
+    static boolean afrLambda(Context c) {
+        return p(c).getBoolean("afr_lambda", false);
+    }
+
+    static void setAfrLambda(Context c, boolean lambda) {
+        p(c).edit().putBoolean("afr_lambda", lambda).apply();
     }
 
     /** The amp volume last chosen for the driver in the seat (0-28), or -1 (DriverSound). */
