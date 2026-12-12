@@ -444,7 +444,7 @@ public class SettingsActivity extends Activity {
         readout(b, AppSettings.SHOW_GMETER, "G-meter",
             "A dot beside the car for cornering, braking and acceleration forces; a red diamond keeps the peaks. Hold to reset");
         readout(b, AppSettings.SHOW_AFR, "Wideband AFR",
-            "The Zt-3's reading above the timers, blue when rich, green at 14.7, red when lean. Tap for lambda; "
+            "The wideband AF sensor's reading above the timers, blue when rich, green at 14.7, red when lean. Tap for lambda; "
             + "hold to reset the richest and leanest (kept while the accelerator is pressed)");
         readout(b, AppSettings.SHOW_ZERO_SIXTY, "0-60 timer",
             "Tap to arm, then it times from launch to 60 mph (0-100 km/h in metric). Hold to reset");
@@ -453,17 +453,18 @@ public class SettingsActivity extends Activity {
         dimReadouts();
 
         LinearLayout w = block("WIDEBAND AFR");
-        afrNumber(w, AppSettings.AFR_AT_0V, "AFR at 0 V", "The Zt-3's output scale, as set in the Zeitronix software",
+        afrNumber(w, AppSettings.AFR_AT_0V, "AFR at 0 V", "The wideband AF sensor's output scale, as set on its controller",
             500, 1500, 10, false);
-        afrNumber(w, AppSettings.AFR_AT_5V, "AFR at 5 V", "The other end of the Zt-3's output scale", 1500, 2500, 10, false);
+        afrNumber(w, AppSettings.AFR_AT_5V, "AFR at 5 V", "The other end of the wideband AF sensor's output scale", 1500, 2500, 10, false);
         afrNumber(w, AppSettings.AFR_CAL_RICH_AT, "Rich check point",
-            "An AFR where you compare the box with the Zt-3's display, rich side (in boost, say)", 960, 1400, 10, false);
+            "An AFR where you compare the box with the wideband's own display, usually the rich one. Must be below "
+            + "the lean check point", 960, 2100, 10, false);
         afrNumber(w, AppSettings.AFR_CAL_RICH_FIX, "Correction there",
-            "Added to the box's reading at the rich point. Box reads 0.50 lean of the Zt-3: set -0.50", -150, 150, 1, true);
+            "Added to the box's reading at the rich point. Box reads 0.50 lean of the wideband: set -0.50", -150, 150, 1, true);
         afrNumber(w, AppSettings.AFR_CAL_LEAN_AT, "Lean check point",
-            "An AFR where you compare again, lean side (a light cruise, say)", 1420, 2000, 10, false);
+            "A second AFR where you compare again, usually the lean one. Must be above the rich check point", 960, 2100, 10, false);
         afrNumber(w, AppSettings.AFR_CAL_LEAN_FIX, "Correction there",
-            "Added at the lean point. Box reads 0.10 rich of the Zt-3: set +0.10. Between and beyond "
+            "Added at the lean point. Box reads 0.10 rich of the wideband: set +0.10. Between and beyond "
             + "the points the correction follows a straight line. If it's still off, add what's left "
             + "to the correction for that side", -150, 150, 1, true);
         afrNumber(w, AppSettings.AFR_RICH_END, "Fully blue at",
