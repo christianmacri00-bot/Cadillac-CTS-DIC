@@ -70,22 +70,36 @@ final class AfrBox extends LinearLayout {
 
     /** The settings that turn millivolts into AFR and AFR into a color (all AFR x 100). */
     static final class Scale {
-        int at0V, at5V, offset, richEnd, leanEnd;
+        int at0V, at5V, richEnd, leanEnd;
+        int calRichAt, calRichFix, calLeanAt, calLeanFix;      // the two-point calibration
         boolean lambda;
 
         static Scale of(Context c) {
             Scale s = new Scale();
             s.at0V = AppSettings.afr(c, AppSettings.AFR_AT_0V);
             s.at5V = AppSettings.afr(c, AppSettings.AFR_AT_5V);
-            s.offset = AppSettings.afr(c, AppSettings.AFR_OFFSET);
+            s.calRichAt = AppSettings.afr(c, AppSettings.AFR_CAL_RICH_AT);
+            s.calRichFix = AppSettings.afr(c, AppSettings.AFR_CAL_RICH_FIX);
+            s.calLeanAt = AppSettings.afr(c, AppSettings.AFR_CAL_LEAN_AT);
+            s.calLeanFix = AppSettings.afr(c, AppSettings.AFR_CAL_LEAN_FIX);
             s.richEnd = AppSettings.afr(c, AppSettings.AFR_RICH_END);
             s.leanEnd = AppSettings.afr(c, AppSettings.AFR_LEAN_END);
             s.lambda = AppSettings.afrLambda(c);
             return s;
         }
 
+        /**
+         * The calibrated AFR for a reading in millivolts: the Zt-3's scale, then the correction, which
+         * is calRichFix at calRichAt and calLeanFix at calLeanAt, on a straight line through the two
+         * (and carried on past them), so an error that grows across the range is taken out too.
+         */
         double afr(int mv) {
-            return (at0V + (at5V - at0V) * mv / 5000.0 + offset) / 100.0;
+            double raw = at0V + (at5V - at0V) * mv / 5000.0;
+            double fix = calRichFix;
+            if (calLeanAt > calRichAt) {
+                fix += (calLeanFix - calRichFix) * (raw - calRichAt) / (double) (calLeanAt - calRichAt);
+            }
+            return (raw + fix) / 100.0;
         }
     }
 

@@ -456,8 +456,16 @@ public class SettingsActivity extends Activity {
         afrNumber(w, AppSettings.AFR_AT_0V, "AFR at 0 V", "The Zt-3's output scale, as set in the Zeitronix software",
             500, 1500, 10, false);
         afrNumber(w, AppSettings.AFR_AT_5V, "AFR at 5 V", "The other end of the Zt-3's output scale", 1500, 2500, 10, false);
-        afrNumber(w, AppSettings.AFR_OFFSET, "Calibration",
-            "Added to every reading. Set at a warm idle so the box matches the Zt-3's own display", -100, 100, 5, true);
+        afrNumber(w, AppSettings.AFR_CAL_RICH_AT, "Rich check point",
+            "An AFR where you compare the box with the Zt-3's display, rich side (in boost, say)", 960, 1400, 10, false);
+        afrNumber(w, AppSettings.AFR_CAL_RICH_FIX, "Correction there",
+            "Added to the box's reading at the rich point. Box reads 0.50 lean of the Zt-3: set -0.50", -150, 150, 1, true);
+        afrNumber(w, AppSettings.AFR_CAL_LEAN_AT, "Lean check point",
+            "An AFR where you compare again, lean side (a light cruise, say)", 1420, 2000, 10, false);
+        afrNumber(w, AppSettings.AFR_CAL_LEAN_FIX, "Correction there",
+            "Added at the lean point. Box reads 0.10 rich of the Zt-3: set +0.10. Between and beyond "
+            + "the points the correction follows a straight line. If it's still off, add what's left "
+            + "to the correction for that side", -150, 150, 1, true);
         afrNumber(w, AppSettings.AFR_RICH_END, "Fully blue at",
             "Rich: the digits blend from this blue to green at 14.7", 1000, 1460, 10, false);
         afrNumber(w, AppSettings.AFR_LEAN_END, "Fully red at",
@@ -465,8 +473,8 @@ public class SettingsActivity extends Activity {
     }
 
     /**
-     * One of the AFR numbers (AppSettings, AFR x 100): - and + step it by `step` within min..max, shown
-     * with two decimals. The home screen reads them again when it comes back.
+     * One of the AFR numbers (AppSettings, AFR x 100): - and + step it by `step` within min..max (a hold
+     * steps ten times as far), shown with two decimals. The home screen reads them again when it comes back.
      */
     private void afrNumber(LinearLayout b, final String key, String title, String detail,
                            final int min, final int max, final int step, final boolean signed) {
@@ -492,6 +500,16 @@ public class SettingsActivity extends Activity {
                     int next = Math.max(min, Math.min(max, now + dir * step));
                     AppSettings.setAfr(SettingsActivity.this, key, next);
                     showValue.run();
+                }
+            });
+            btn.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    int now = AppSettings.afr(SettingsActivity.this, key);
+                    int next = Math.max(min, Math.min(max, now + dir * step * 10));
+                    AppSettings.setAfr(SettingsActivity.this, key, next);
+                    showValue.run();
+                    return true;
                 }
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(64), dp(52));

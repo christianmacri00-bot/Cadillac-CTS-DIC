@@ -39,8 +39,14 @@ final class AppSettings {
     static final String SHOW_AFR = "show_afr";                   // the wideband AFR box, above the timers
 
     // The wideband AFR (AfrBox), all AFR x 100: the Zt-3's output scale (as set in its own software), a
-    // calibration offset, and where the digits are fully blue (rich) and fully red (lean).
+    // two-point calibration, and where the digits are fully blue (rich) and fully red (lean).
+    // The calibration is a correction at a rich check point and at a lean one (what to add to the box's
+    // reading there to match the Zt-3's display), drawn as a straight line through both, so it fixes a
+    // scale error as well as an offset. AFR_OFFSET is the one-number calibration it replaced: kept only
+    // so a value already set carries over as the starting correction at both points.
     static final String AFR_AT_0V = "afr_at_0v", AFR_AT_5V = "afr_at_5v", AFR_OFFSET = "afr_offset";
+    static final String AFR_CAL_RICH_AT = "afr_cal_rich_at", AFR_CAL_RICH_FIX = "afr_cal_rich_fix";
+    static final String AFR_CAL_LEAN_AT = "afr_cal_lean_at", AFR_CAL_LEAN_FIX = "afr_cal_lean_fix";
     static final String AFR_RICH_END = "afr_rich_end", AFR_LEAN_END = "afr_lean_end";
 
     private AppSettings() {
@@ -69,6 +75,9 @@ final class AppSettings {
 
     /** One of the AFR numbers above (AFR x 100), its default until set. */
     static int afr(Context c, String key) {
+        if (AFR_CAL_RICH_FIX.equals(key) || AFR_CAL_LEAN_FIX.equals(key)) {
+            return p(c).getInt(key, p(c).getInt(AFR_OFFSET, 0));     // the old offset, until one is set
+        }
         return p(c).getInt(key, afrDefault(key));
     }
 
@@ -82,7 +91,9 @@ final class AppSettings {
             case AFR_AT_5V: return 2100;      //       5 V = 21.0
             case AFR_RICH_END: return 1250;
             case AFR_LEAN_END: return 1600;
-            default: return 0;                // the offset
+            case AFR_CAL_RICH_AT: return 1150;
+            case AFR_CAL_LEAN_AT: return 1500;
+            default: return 0;                // the corrections
         }
     }
 
